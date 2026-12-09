@@ -1,54 +1,431 @@
-import {buildPlan,reviewPlan} from "./planner.mjs";
+import { completeWorkhorsePlan, reviewPlan, startMastermindPlan } from "./planner.mjs";
+
 "use strict";
-const $=s=>document.querySelector(s),form=$("#event-form"),dateInput=$("#date");
-const localToday=new Date();localToday.setMinutes(localToday.getMinutes()-localToday.getTimezoneOffset());dateInput.min=localToday.toISOString().slice(0,10);
-function futureDate(){const d=new Date();d.setDate(d.getDate()+60);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
-dateInput.value=futureDate();
-let plan=null,workTimer=null,toastTimer=null;
-const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(n)||0);
-const safe=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function dateLabel(v){return new Date(v+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})}
-function render(){
- if(!plan)return;
- $("#title").innerHTML="Your "+safe(plan.event.type.toLowerCase())+", <em>in good hands.</em>";
- $("#summary").textContent=dateLabel(plan.event.date)+" · "+plan.event.guests+" guests · "+money(plan.event.budget)+" total budget";
- $("#schedule-list").innerHTML=plan.schedule.map(x=>'<div class="schedule-item"><span class="schedule-time">'+safe(x.time)+'</span><span class="timeline"></span><div class="schedule-detail"><b>'+safe(x.title)+'</b><span>'+safe(x.description)+'</span></div></div>').join("");
- const cap=+plan.event.budget,total=plan.budget.reduce((a,x)=>a+(+x.amount||0),0);
- $("#budget-list").innerHTML='<div class="budget-lines">'+plan.budget.map(x=>'<div class="budget-line"><span class="budget-category">'+safe(x.name)+'</span><span class="budget-amount">'+money(x.amount)+'</span><div class="budget-track"><span style="width:'+Math.min(100,cap?x.amount/cap*100:0)+'%"></span></div></div>').join("")+'</div>';
- $("#budget-total").textContent=money(total);$("#budget-total").style.color=total>cap?"#ae5946":"";
- $("#budget-note").className="budget-note"+(total>cap?" over":"");$("#budget-note").textContent=total>cap?"Over budget by "+money(total-cap)+". Adjust allocations to bring it back in line.":money(cap-total)+" left for flexibility. Totals checked.";
- $("#checklist-list").innerHTML='<div class="check-lines">'+plan.checklist.map((x,i)=>'<div class="check-item'+(x.checked?" done":"")+'"><input type="checkbox" id="task-'+i+'" data-check="'+i+'" '+(x.checked?"checked":"")+'><label for="task-'+i+'">'+safe(x.text)+'</label><small class="task-assignee">'+safe(x.owner)+'</small></div>').join("")+'</div>';progress()
+
+const byId = id => document.getElementById(id);
+const form = byId("event-form");
+const dateInput = byId("date");
+const status = byId("status");
+const workflowSteps = [...document.querySelectorAll(".step")];
+const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const roundMoney = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[character]));
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+let plan = null;
+let runId = 0;
+let toastTimeout = 0;
+let saveTimeout = 0;
+
+function localDateString(date = new Date()) {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
 }
-function progress(){const n=plan.checklist.length,done=plan.checklist.filter(x=>x.checked).length;$("#progress").style.width=(n?done/n*100:0)+"%";$("#progress-label").textContent=done+" of "+n+" done"}
-function runWorkflow(){
- const steps=[...document.querySelectorAll(".step")],status=$("#status"),review=$("#review"),msgs=["Breaking the celebration into doable pieces…","Putting together your schedule, budget & checklist…","Checking totals, timing & missing details…"];
- clearTimeout(workTimer);review.classList.add("hidden");steps.forEach((x,i)=>{x.classList.remove("active","done");x.querySelector("em").textContent=["Ready to map out the moving pieces.","Schedule, budget & checklist.","Check timing, costs & missing details."][i]});
- status.textContent="● TEAM IS WORKING";let i=0;
- function next(){if(i){steps[i-1].classList.remove("active");steps[i-1].classList.add("done")}if(i<3){steps[i].classList.add("active");steps[i].querySelector("em").textContent=msgs[i];workTimer=setTimeout(()=>{i++;next()},650)}else{status.textContent="● PLAN REVIEWED";review.textContent=reviewPlan(plan);review.classList.remove("hidden");render()}}next()
+
+function dateLabel(value) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata"
+  }).format(new Date(Date.UTC(year, month - 1, day, 12)));
 }
-function toast(message){const node=$("#toast");node.textContent=message;node.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>node.classList.remove("show"),2100)}
-form.addEventListener("submit",ev=>{ev.preventDefault();const date=dateInput.value,guests=Number($("#guests").value),budget=Number($("#budget").value),error=$("#error");error.textContent="";
- if(!date||date<dateInput.min){error.textContent="Choose a date from today onward.";return}
- if(!Number.isInteger(guests)||guests<1||guests>10000){error.textContent="Guest count must be between 1 and 10,000.";return}
- if(!Number.isFinite(budget)||budget<1){error.textContent="Enter a budget greater than zero.";return}
- plan=buildPlan({type:$("#type").value,date:date,guests:guests,budget:budget});$("#results").classList.remove("hidden");render();runWorkflow();$("#results").scrollIntoView({behavior:"smooth",block:"start"})
+
+function showToast(message) {
+  const toast = byId("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  window.clearTimeout(toastTimeout);
+  toastTimeout = window.setTimeout(() => toast.classList.remove("show"), 2400);
+}
+
+function savePlan() {
+  if (!plan) return;
+  window.clearTimeout(saveTimeout);
+  saveTimeout = window.setTimeout(flushPlan, 180);
+}
+
+function flushPlan() {
+  if (!plan) return;
+  try {
+    sessionStorage.setItem("gather-plan", JSON.stringify(plan));
+  } catch {
+    showToast("This browser session can’t save the plan right now.");
+  }
+}
+
+function loadPlan() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("gather-plan") || "null");
+    if (!saved || !saved.event || !Array.isArray(saved.schedule) || !Array.isArray(saved.budget) || !Array.isArray(saved.checklist)) return null;
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+function updateBudgetSummary() {
+  if (!plan) return;
+  const total = plan.budget.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const cap = Number(plan.event.budget) || 0;
+  const overBy = Math.max(0, total - cap);
+  const left = Math.max(0, cap - total);
+  byId("budget-total").textContent = currency.format(total);
+  byId("budget-total").setAttribute("aria-label", `Planned budget total ${currency.format(total)}`);
+  byId("budget-total").classList.toggle("over-budget", overBy > 0.005);
+  byId("budget-note").textContent = overBy > 0.005
+    ? `Over budget by ${currency.format(overBy)}. Adjust allocations to bring it back in line.`
+    : `${currency.format(left)} available for flexibility. Totals checked.`;
+  byId("budget-note").classList.toggle("over", overBy > 0.005);
+
+  for (const row of document.querySelectorAll("[data-budget-index]")) {
+    const index = Number(row.dataset.budgetIndex);
+    const amount = Number(plan.budget[index]?.amount) || 0;
+    const ratio = cap > 0 ? Math.max(0, Math.min(100, amount / cap * 100)) : 0;
+    row.querySelector(".budget-track-fill").style.width = `${ratio}%`;
+    row.querySelector(".budget-percent").textContent = `${Math.round(ratio)}%`;
+  }
+}
+
+function updateProgress() {
+  if (!plan) return;
+  const count = plan.checklist.length;
+  const done = plan.checklist.filter(task => task.checked).length;
+  byId("progress").style.width = `${count ? done / count * 100 : 0}%`;
+  byId("progress-label").textContent = `${done} of ${count} tasks complete`;
+  byId("progress").parentElement.setAttribute("aria-valuenow", String(count ? Math.round(done / count * 100) : 0));
+}
+
+function renderSchedule() {
+  if (!plan.schedule.length) {
+    byId("schedule-list").innerHTML = '<li class="draft-placeholder">Workhorse will draft the event flow here.</li>';
+    return;
+  }
+  byId("schedule-list").innerHTML = plan.schedule.map((item, index) => `
+    <li class="schedule-item" data-schedule-index="${index}">
+      <div class="schedule-time"><label class="sr-only" for="schedule-time-${index}">Time for ${escapeHtml(item.title)}</label>
+        <input id="schedule-time-${index}" data-plan-field="schedule.time" data-index="${index}" value="${escapeHtml(item.time)}" aria-label="Time for ${escapeHtml(item.title)}">
+      </div>
+      <span class="timeline" aria-hidden="true"></span>
+      <div class="schedule-detail">
+        <label class="sr-only" for="schedule-title-${index}">Schedule item ${index + 1}</label>
+        <input id="schedule-title-${index}" class="inline-title" data-plan-field="schedule.title" data-index="${index}" value="${escapeHtml(item.title)}" aria-label="Schedule item ${index + 1} title">
+        <label class="sr-only" for="schedule-description-${index}">Details for ${escapeHtml(item.title)}</label>
+        <input id="schedule-description-${index}" class="inline-description" data-plan-field="schedule.description" data-index="${index}" value="${escapeHtml(item.description)}" aria-label="Details for ${escapeHtml(item.title)}">
+      </div>
+      <button class="icon-button row-delete" data-remove="schedule" data-index="${index}" aria-label="Remove ${escapeHtml(item.title)} from schedule">×</button>
+    </li>`).join("");
+}
+
+function renderBudget() {
+  const cap = Number(plan.event.budget) || 0;
+  if (!plan.budget.length) {
+    byId("budget-list").innerHTML = '<p class="draft-placeholder">Workhorse will balance your budget here.</p>';
+    byId("budget-total").textContent = "—";
+    byId("budget-note").textContent = "Waiting for Workhorse’s allocation.";
+    return;
+  }
+  byId("budget-list").innerHTML = `
+    <ul class="budget-lines">${plan.budget.map((item, index) => `
+      <li class="budget-line" data-budget-index="${index}">
+        <label class="sr-only" for="budget-name-${index}">Budget category ${index + 1}</label>
+        <input id="budget-name-${index}" class="budget-category" data-plan-field="budget.name" data-index="${index}" value="${escapeHtml(item.name)}" aria-label="Budget category ${index + 1}">
+        <label class="sr-only" for="budget-amount-${index}">Amount for ${escapeHtml(item.name)}</label>
+        <span class="budget-amount-wrap"><span aria-hidden="true">$</span><input id="budget-amount-${index}" class="budget-amount" type="number" min="0" step="0.01" inputmode="decimal" data-plan-field="budget.amount" data-index="${index}" value="${escapeHtml(item.amount)}" aria-label="Amount for ${escapeHtml(item.name)}"></span>
+        <span class="budget-percent">${cap ? Math.round(Number(item.amount) / cap * 100) : 0}%</span>
+        <span class="budget-track" aria-hidden="true"><span class="budget-track-fill" style="width:${cap ? Math.max(0, Math.min(100, Number(item.amount) / cap * 100)) : 0}%"></span></span>
+        <button class="icon-button row-delete" data-remove="budget" data-index="${index}" aria-label="Remove ${escapeHtml(item.name)} budget row">×</button>
+      </li>`).join("")}</ul>`;
+  updateBudgetSummary();
+}
+
+function renderChecklist() {
+  if (!plan.checklist.length) {
+    byId("checklist-list").innerHTML = '<p class="draft-placeholder">Mastermind is assigning the first tasks.</p>';
+    updateProgress();
+    return;
+  }
+  byId("checklist-list").innerHTML = `
+    <ul class="check-lines">${plan.checklist.map((task, index) => `
+      <li class="check-item${task.checked ? " done" : ""}" data-checklist-index="${index}">
+        <input type="checkbox" id="task-${index}" data-check="${index}" ${task.checked ? "checked" : ""} aria-label="Mark ${escapeHtml(task.text)} complete">
+        <label class="sr-only" for="task-text-${index}">Checklist task ${index + 1}</label>
+        <input id="task-text-${index}" class="check-task-text" data-plan-field="checklist.text" data-index="${index}" value="${escapeHtml(task.text)}" aria-label="Checklist task ${index + 1}">
+        <label class="sr-only" for="task-owner-${index}">Assigned agent for ${escapeHtml(task.text)}</label>
+        <select id="task-owner-${index}" class="task-assignee" data-plan-field="checklist.owner" data-index="${index}" aria-label="Assigned agent for task ${index + 1}">
+          ${["Mastermind", "Workhorse", "Devil’s Advocate"].map(owner => `<option${task.owner === owner ? " selected" : ""}>${owner}</option>`).join("")}
+        </select>
+        <button class="icon-button row-delete" data-remove="checklist" data-index="${index}" aria-label="Remove task ${index + 1}">×</button>
+      </li>`).join("")}</ul>`;
+  updateProgress();
+}
+
+function render() {
+  if (!plan) return;
+  byId("title").textContent = `${plan.event.type} plan`;
+  byId("summary").textContent = `${dateLabel(plan.event.date)} · ${plan.event.guests.toLocaleString()} guests · ${currency.format(plan.event.budget)} budget`;
+  byId("per-guest").textContent = currency.format(plan.event.budget / Math.max(1, plan.event.guests));
+  renderSchedule();
+  renderBudget();
+  renderChecklist();
+  savePlan();
+}
+
+function setAgentState(activeIndex, stateLabel) {
+  workflowSteps.forEach((step, index) => {
+    step.classList.toggle("active", index === activeIndex);
+    step.classList.toggle("done", index < activeIndex || activeIndex === workflowSteps.length);
+    step.setAttribute("aria-current", index === activeIndex ? "step" : "false");
+  });
+  status.textContent = stateLabel;
+}
+
+async function wait(milliseconds, signalId) {
+  await new Promise(resolve => window.setTimeout(resolve, prefersReducedMotion.matches ? 0 : milliseconds));
+  return signalId === runId;
+}
+
+async function runWorkflow() {
+  const currentRun = ++runId;
+  const button = byId("submit");
+  button.disabled = true;
+  const eventBrief = { ...plan.event };
+  byId("planning-cards").setAttribute("inert", "");
+  byId("planning-cards").setAttribute("aria-busy", "true");
+  byId("review").classList.add("hidden");
+  const stages = [
+    ["Mastermind is mapping tasks and assigning owners…", "MASTERMIND · breaking down the work"],
+    ["Workhorse is building your schedule, budget and checklist…", "WORKHORSE · drafting the plan"],
+    ["Devil’s Advocate is checking totals, transitions and essentials…", "DEVIL’S ADVOCATE · reviewing the plan"]
+  ];
+
+  for (let index = 0; index < stages.length; index += 1) {
+    setAgentState(index, stages[index][1]);
+    workflowSteps[index].querySelector(".step-detail").textContent = stages[index][0];
+    const stillCurrent = await wait(450, currentRun);
+    if (!stillCurrent) return;
+    if (index === 0) {
+      plan = startMastermindPlan(eventBrief);
+      renderChecklist();
+      savePlan();
+    }
+    if (index === 1) {
+      completeWorkhorsePlan(plan);
+      renderSchedule();
+      renderBudget();
+      savePlan();
+    }
+  }
+
+  const reviewText = reviewPlan(plan);
+  render();
+  byId("review").textContent = reviewText;
+  byId("review").classList.remove("hidden");
+  byId("review").focus({ preventScroll: true });
+  setAgentState(workflowSteps.length, "PLAN REVIEWED · READY TO EDIT");
+  byId("planning-cards").removeAttribute("inert");
+  byId("planning-cards").setAttribute("aria-busy", "false");
+  button.disabled = false;
+  savePlan();
+}
+
+function validateEvent() {
+  const values = {
+    type: byId("type").value.trim(),
+    date: dateInput.value,
+    guests: Number(byId("guests").value),
+    budget: roundMoney(byId("budget").value)
+  };
+  const validation = [
+    ["type", values.type.length > 0, "Enter an event type."],
+    ["date", Boolean(values.date) && values.date >= localDateString(), "Choose a date from today onward."],
+    ["guests", Number.isInteger(values.guests) && values.guests >= 1 && values.guests <= 10_000, "Guest count must be a whole number from 1 to 10,000."],
+    ["budget", Number.isFinite(values.budget) && values.budget >= 1 && values.budget <= 100_000_000, "Enter a budget from $1 to $100,000,000."]
+  ];
+
+  for (const [field, valid, message] of validation) {
+    const input = byId(field);
+    input.removeAttribute("aria-invalid");
+    if (!valid) {
+      input.setAttribute("aria-invalid", "true");
+      byId("error").textContent = message;
+      input.focus();
+      return null;
+    }
+  }
+  byId("error").textContent = "";
+  return values;
+}
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  const values = validateEvent();
+  if (!values) return;
+  plan = { event: values, schedule: [], budget: [], checklist: [] };
+  byId("results").classList.remove("hidden");
+  render();
+  runWorkflow();
+  byId("results").scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
 });
-$("#edit-inputs").addEventListener("click",()=>{$("#type").value=plan.event.type;dateInput.value=plan.event.date;$("#guests").value=plan.event.guests;$("#budget").value=plan.event.budget;$("#results").classList.add("hidden");window.scrollTo({top:0,behavior:"smooth"})});
-$("#reset").addEventListener("click",()=>{clearTimeout(workTimer);plan=null;form.reset();dateInput.value=futureDate();$("#error").textContent="";$("#results").classList.add("hidden");window.scrollTo({top:0,behavior:"smooth"})});
-document.addEventListener("change",ev=>{if(ev.target.matches("[data-check]")){plan.checklist[Number(ev.target.dataset.check)].checked=ev.target.checked;ev.target.closest(".check-item").classList.toggle("done",ev.target.checked);progress()}});
-document.addEventListener("click",ev=>{
- const add=ev.target.closest("[data-add]");if(add){const key=add.dataset.add,labels={schedule:"moment",budget:"category",checklist:"task"},value=prompt("Add a "+labels[key]+":");if(!value||!value.trim())return;
- if(key==="schedule")plan.schedule.push({time:"Add time",title:value.trim(),description:"Edit to add more detail"});
- if(key==="budget")plan.budget.push({name:value.trim(),amount:0});
- if(key==="checklist")plan.checklist.push({text:value.trim(),checked:false});
- render();toast(labels[key].charAt(0).toUpperCase()+labels[key].slice(1)+" added.");return}
- const edit=ev.target.closest("[data-edit]");if(edit)editCard(edit.dataset.edit)
+
+byId("edit-inputs").addEventListener("click", () => {
+  if (!plan) return;
+  byId("type").value = plan.event.type;
+  dateInput.value = plan.event.date;
+  byId("guests").value = plan.event.guests;
+  byId("budget").value = plan.event.budget;
+  byId("results").classList.add("hidden");
+  byId("planning-cards").removeAttribute("inert");
+  byId("planning-cards").setAttribute("aria-busy", "false");
+  byId("submit").disabled = false;
+  byId("type").focus();
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion.matches ? "auto" : "smooth" });
 });
-function editCard(key){
- const list=key==="schedule"?plan.schedule:key==="budget"?plan.budget:plan.checklist;
- if(key==="schedule"){list.forEach(x=>{const v=prompt("Edit schedule item:",x.title);if(v!==null&&v.trim())x.title=v.trim();const t=prompt("Time for "+x.title+":",x.time);if(t!==null&&t.trim())x.time=t.trim()})}
- else if(key==="budget"){list.forEach(x=>{const n=prompt("Category name:",x.name);if(n!==null&&n.trim())x.name=n.trim();const amount=prompt("Amount for "+x.name+":",x.amount);if(amount!==null&&Number.isFinite(+amount)&&+amount>=0)x.amount=+amount})}
- else{list.forEach(x=>{const v=prompt("Checklist item:",x.text);if(v!==null&&v.trim())x.text=v.trim()})}
- render();toast(key.charAt(0).toUpperCase()+key.slice(1)+" updated.")
+
+byId("reset").addEventListener("click", () => {
+  runId += 1;
+  plan = null;
+  sessionStorage.removeItem("gather-plan");
+  form.reset();
+  dateInput.value = localDateString(new Date(Date.now() + 60 * 86_400_000));
+  byId("guests").value = "40";
+  byId("budget").value = "4000";
+  byId("error").textContent = "";
+  byId("results").classList.add("hidden");
+  byId("planning-cards").removeAttribute("inert");
+  byId("planning-cards").setAttribute("aria-busy", "false");
+  byId("submit").disabled = false;
+  setAgentState(-1, "TEAM READY");
+  workflowSteps.forEach((step, index) => {
+    step.querySelector(".step-detail").textContent = ["Break down the work", "Build the plan", "Review and refine"][index];
+  });
+  byId("type").focus();
+});
+
+document.addEventListener("input", event => {
+  const field = event.target.closest("[data-plan-field]");
+  if (!plan || !field) return;
+  const [section, property] = field.dataset.planField.split(".");
+  const item = plan[section][Number(field.dataset.index)];
+  if (!item) return;
+  if (section === "budget" && property === "amount") {
+    const value = field.value === "" ? 0 : Number(field.value);
+    item.amount = Number.isFinite(value) && value >= 0 ? roundMoney(value) : 0;
+    updateBudgetSummary();
+  } else if (property !== "owner") {
+    item[property] = field.value;
+  }
+  savePlan();
+});
+
+document.addEventListener("change", event => {
+  const checkbox = event.target.closest("[data-check]");
+  if (checkbox && plan) {
+    const task = plan.checklist[Number(checkbox.dataset.check)];
+    if (task) {
+      task.checked = checkbox.checked;
+      checkbox.closest(".check-item").classList.toggle("done", checkbox.checked);
+      updateProgress();
+      savePlan();
+    }
+    return;
+  }
+
+  const field = event.target.closest("[data-plan-field]");
+  if (!field || !plan) return;
+  const [section, property] = field.dataset.planField.split(".");
+  const item = plan[section][Number(field.dataset.index)];
+  if (!item) return;
+  item[property] = property === "amount" ? roundMoney(Math.max(0, Number(field.value) || 0)) : field.value;
+  if (section === "budget") updateBudgetSummary();
+  const reviewText = reviewPlan(plan);
+  byId("review").textContent = reviewText;
+  byId("review").classList.remove("hidden");
+  setAgentState(workflowSteps.length, "PLAN REVIEWED · READY TO EDIT");
+  if (section === "schedule") renderSchedule();
+  if (section === "budget") renderBudget();
+  if (section === "checklist") renderChecklist();
+  savePlan();
+});
+
+document.addEventListener("click", event => {
+  const addButton = event.target.closest("[data-add]");
+  if (addButton && plan) {
+    const section = addButton.dataset.add;
+    const limits = { schedule: 30, budget: 30, checklist: 100 };
+    if (plan[section].length >= limits[section]) {
+      showToast(`You can add up to ${limits[section]} ${section} items.`);
+      return;
+    }
+    const additions = {
+      schedule: { time: "3:00 PM", title: "New event moment", description: "Add a note for your guests.", durationMins: 30 },
+      budget: { name: "New budget category", amount: 0 },
+      checklist: { text: "New planning task", owner: "Workhorse", checked: false }
+    };
+    plan[section].push(additions[section]);
+    if (section === "schedule") renderSchedule();
+    if (section === "budget") renderBudget();
+    if (section === "checklist") renderChecklist();
+    savePlan();
+    const focusTarget = document.querySelector(`[data-plan-field^="${section}."][data-index="${plan[section].length - 1}"]`);
+    focusTarget?.focus();
+    showToast("Added. Select the new text to edit it.");
+    return;
+  }
+
+  const removeButton = event.target.closest("[data-remove]");
+  if (removeButton && plan) {
+    const section = removeButton.dataset.remove;
+    const index = Number(removeButton.dataset.index);
+    plan[section].splice(index, 1);
+    if (section === "schedule") renderSchedule();
+    if (section === "budget") renderBudget();
+    if (section === "checklist") renderChecklist();
+    byId("review").textContent = reviewPlan(plan);
+    byId("review").classList.remove("hidden");
+    savePlan();
+    showToast("Planning item removed.");
+    return;
+  }
+});
+
+byId("download").addEventListener("click", () => {
+  if (!plan) return;
+  const budgetTotal = plan.budget.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+  const rows = [
+    `GATHER — ${plan.event.type}`,
+    dateLabel(plan.event.date),
+    `${plan.event.guests} guests · ${currency.format(plan.event.budget)} budget`,
+    "", "SCHEDULE",
+    ...plan.schedule.map(item => `${item.time}  ${item.title} — ${item.description}`),
+    "", "BUDGET",
+    ...plan.budget.map(item => `${item.name}: ${currency.format(item.amount)}`),
+    `Total: ${currency.format(budgetTotal)}`, "", "CHECKLIST",
+    ...plan.checklist.map(item => `${item.checked ? "[x]" : "[ ]"} ${item.text} — ${item.owner}`)
+  ];
+  const file = new Blob([rows.join("\n")], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `gather-${plan.event.type.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-plan.txt`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast("Your plan is saved.");
+});
+
+dateInput.min = localDateString();
+dateInput.value = localDateString(new Date(Date.now() + 60 * 86_400_000));
+window.addEventListener("pagehide", flushPlan);
+plan = loadPlan();
+if (plan) {
+  byId("type").value = plan.event.type;
+  dateInput.value = plan.event.date;
+  byId("guests").value = plan.event.guests;
+  byId("budget").value = plan.event.budget;
+  byId("results").classList.remove("hidden");
+  render();
+  byId("review").textContent = reviewPlan(plan);
+  byId("review").classList.remove("hidden");
+  setAgentState(workflowSteps.length, "PLAN RESTORED · READY TO EDIT");
 }
-$("#download").addEventListener("click",()=>{const total=plan.budget.reduce((a,x)=>a+(+x.amount||0),0),rows=["GATHER — "+plan.event.type,dateLabel(plan.event.date),plan.event.guests+" guests · "+money(plan.event.budget)+" budget","","SCHEDULE"].concat(plan.schedule.map(x=>x.time+"  "+x.title+" — "+x.description),["","BUDGET"],plan.budget.map(x=>x.name+": "+money(x.amount)),["Total: "+money(total),"","CHECKLIST"],plan.checklist.map(x=>(x.checked?"[x]":"[ ]")+" "+x.text));const blob=new Blob([rows.join("\n")],{type:"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="gather-"+plan.event.type.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-plan.txt";a.click();URL.revokeObjectURL(a.href);toast("Your plan is saved.")});
+

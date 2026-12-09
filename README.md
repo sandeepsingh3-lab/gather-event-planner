@@ -1,38 +1,43 @@
-# Gather
+# Gather — event planning dashboard
 
-**A little help for your big day.** Gather turns four event details into an editable schedule, budget split, and checklist. Three planning agents each have a clear role: Mastermind breaks down the work, Workhorse drafts the plan, and Devil's Advocate checks totals, timing, and key tasks.
+**Chosen challenge vertical: event manager AI.** Gather turns an event brief into a usable, editable planning dashboard. It is built for birthdays, weddings, showers, graduations, dinner parties and corporate gatherings.
 
-## Demo
+## Links
 
-Live app: https://gather-event-planner-lilac.vercel.app
+- Live dashboard: https://gather-event-planner-lilac.vercel.app
+- Public source: https://github.com/sandeepsingh3-lab/gather-event-planner
+- LinkedIn project post: https://www.linkedin.com/feed/update/urn:li:share:7536324450372251648/
 
-## Run it
+## How it works
 
-Serve this folder over HTTP with any static file server, then open its local address. The ES modules need an HTTP origin; there is no install, build step, account, or API key.
+The user provides an event type, future date, USD budget and guest count. Mastermind creates an event-specific task list and assigns owners. Workhorse drafts a time-based schedule, divides the budget into categories that reconcile to the total, and prepares the checklist. Devil’s Advocate reviews the draft for arithmetic errors, negative allocations, schedule transitions, guest-flow needs and missing essentials; it sends issues back for correction and flags anything it cannot safely correct.
 
-## How the agents work
+The shipped demo uses small, deterministic in-browser planning rules instead of a remote language model. The three agent roles are visible in the dashboard, while the planning templates make the app work without an account, API key, network request to an AI provider or paid service. The README and interface disclose this limitation.
 
-This competition demo uses deterministic, in-browser planning templates rather than a hosted language model. It remains usable without API keys, and event data stays in the current browser session. The workflow animation makes each agent's responsibility visible. Checklist tasks show their assigned owner. Event-day times are displayed in IST.
+## Dashboard features
 
-1. **Mastermind** scopes the event into manageable planning areas.
-2. **Workhorse** builds a time-based schedule, allocates the full budget, and prepares a tailored checklist.
-3. **Devil's Advocate** reviews the plan, flags a budget mismatch, and checks for timing and common missing tasks.
+- Responsive Neo-Brutalist dashboard with keyboard focus states, a skip link, labelled inputs, live status messages and reduced-motion support.
+- Validation for required fields, past dates, whole guest counts, and positive budget limits.
+- Editable schedule times, titles and notes; adjustable budget categories and amounts; editable checklist text, agent owners and completion states.
+- Live budget reconciliation and per-guest estimate.
+- Adds and removes for schedule, budget and checklist items, with bounded list sizes.
+- Session-only plan recovery, one-click plain-text export, and a clear restart action.
+- No third-party runtime packages, trackers, user accounts, secrets or remote AI calls.
 
-You can edit the event details, schedule, categories, amounts, and checklist, mark tasks complete, add items, and download a plain-text copy of the plan.
+## Run locally
 
-## Prompts used
+Serve this directory over HTTP with any static file server. The ES modules run directly in the browser; there is no install or build step.
 
-See PROMPTS.md for the original build brief and the planning-agent instructions represented in this demo.
+## Project structure
 
-## Competition submission checklist
+- `index.html` — semantic, accessible page structure
+- `styles.css` — responsive interface and visual system
+- `app.js` — form validation, workflow state, rendering, session persistence and export
+- `planner.mjs` — pure event planning, allocation and review rules
+- `planner.test.mjs` — dependency-free unit tests for planner behavior
+- `PROMPTS.md` — original brief, agent responsibilities and planning assumptions
 
-- [x] Public deployed app URL: https://gather-event-planner-lilac.vercel.app
-- [x] Public GitHub repository: https://github.com/sandeepsingh3-lab/gather-event-planner
-- [ ] Public LinkedIn project post tagging Syntax Squad and Hack2skill, with the repository link (awaiting publication)
-- [ ] Confirm public access, under 10 MB, one branch, and submit before the event deadline
+## Repository constraints
 
-The app source and this README are intentionally lightweight and contain no secrets.
+The source is dependency-free and under 100 KB before Git metadata. Keep the public repository on the single `main` branch and do not commit secrets or generated artifacts.
 
-## Checks
-
-Run the dependency-free planner unit tests with Node.js: node --test planner.test.mjs. The suite covers event-specific plans, balanced budget allocations, reviewer corrections, and schedule ordering.

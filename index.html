@@ -1,31 +1,125 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f6f2">
-<meta name="description" content="A thoughtful event plan, built by your AI planning team."><title>Gather — your event, thoughtfully planned</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffe17c">
+  <meta name="description" content="Plan your event with three thoughtful planning agents. Build a schedule, budget split and checklist.">
+  <title>Gather — AI event planning room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="topbar"><a class="brand" href="#"><span class="brand-mark">g</span>gather<span class="brand-dot">.</span></a><div class="top-note"><i></i> YOUR PERSONAL PLANNING TEAM</div><button id="reset" class="quiet-button">↻ Start over</button></header>
-<main class="layout">
-<section class="intro"><div class="eyebrow">LESS STRESS, MORE CELEBRATION</div><h1>A little help<br>for your <em>big day.</em></h1><p class="intro-copy">Tell us what you’re celebrating. Your three planning partners will turn the moving pieces into a plan you can feel good about.</p>
-<div class="agents">
-<div class="agent"><span class="avatar green">M<sup>✦</sup></span><div><b>Mastermind</b><small>Breaks the big picture into clear steps</small></div></div>
-<div class="agent"><span class="avatar peach">W<sup>↗</sup></span><div><b>Workhorse</b><small>Builds your schedule, budget & checklist</small></div></div>
-<div class="agent"><span class="avatar lilac">D<sup>✓</sup></span><div><b>Devil’s Advocate</b><small>Checks details and catches conflicts</small></div></div>
-</div><div class="tiny-note">✳ A thoughtful first draft, made just for you.</div></section>
-<section class="planner"><div class="planner-heading"><div><div class="step-label">01 <span>·</span> YOUR CELEBRATION</div><h2>Let’s make a plan.</h2></div><span class="sparkle">✳</span></div>
-<form id="event-form" novalidate>
-<label for="type">WHAT ARE WE CELEBRATING?</label><div class="select-wrap"><select id="type"><option>Birthday</option><option>Wedding</option><option>Baby shower</option><option>Graduation</option><option>Dinner party</option><option>Corporate gathering</option><option>Other celebration</option></select><span>⌄</span></div>
-<div class="field-row"><div><label for="date">WHEN’S THE BIG DAY?</label><input id="date" type="date" required></div><div><label for="guests">HOW MANY GUESTS?</label><div class="affix"><input id="guests" type="number" min="1" max="10000" value="40" required><small>people</small></div></div></div>
-<label for="budget">YOUR TOTAL BUDGET</label><div class="affix budget-input"><b>$</b><input id="budget" type="number" min="1" step="50" value="4000" required><small>USD</small></div><p class="helper">A rough number is perfect. You can adjust your plan anytime.</p><p id="error" role="alert"></p>
-<button id="submit" class="primary" type="submit"><span>Plan my celebration</span><span>↗</span></button></form><div class="privacy">✳ Your plans stay right here in your browser.</div></section>
-</main>
-<section id="results" class="results hidden" aria-live="polite"><div class="results-head"><div><div class="eyebrow">YOUR PLANNING ROOM</div><h2 id="title"></h2><p id="summary"></p></div><button id="edit-inputs" class="secondary">✎ Edit event details</button></div>
-<div class="workflow"><div class="workflow-top"><b>THE TEAM’S PROCESS</b><span id="status">● READY</span></div><div class="steps"><div class="step active"><i>01</i><span><b>Mastermind</b><small>Break down & assign</small><em></em></span></div><span class="arrow">→</span><div class="step"><i>02</i><span><b>Workhorse</b><small>Build the plan</small><em></em></span></div><span class="arrow">→</span><div class="step"><i>03</i><span><b>Devil’s Advocate</b><small>Review & refine</small><em></em></span></div></div><div id="review" class="review hidden"></div></div>
-<div class="cards"><article class="card schedule"><div class="card-head"><i>◷</i><span><small>THE FLOW OF THE DAY</small><b>Event schedule</b></span><button data-edit="schedule" aria-label="Edit schedule">✎</button></div><p>A comfortable rhythm, from first hello to last goodbye. Times shown in IST.</p><div id="schedule-list"></div><button data-add="schedule" class="add">＋ Add a moment</button></article>
-<article class="card"><div class="card-head"><i class="gold">$</i><span><small>THE NUMBERS, MADE SIMPLE</small><b>Budget breakdown</b></span><button data-edit="budget" aria-label="Edit budget">✎</button></div><p>A balanced starting point for every dollar.</p><div id="budget-list"></div><div class="total"><span>Planned total</span><b id="budget-total"></b></div><div id="budget-note" class="budget-note"></div><button data-add="budget" class="add">＋ Add a category</button></article>
-<article class="card"><div class="card-head"><i class="lilac">✓</i><span><small>ONE THING AT A TIME</small><b>Your checklist</b></span><button data-edit="checklist" aria-label="Edit checklist">✎</button></div><p>The little things that make the big day come together.</p><div id="checklist-list"></div><div class="progress"><div><span id="progress"></span></div><small id="progress-label"></small></div><button data-add="checklist" class="add">＋ Add a task</button></article></div>
-<footer class="footer"><span>Made thoughtfully, with a little help from your planning team. ✳</span><button id="download" class="secondary">↓ Save your plan</button></footer></section>
-<div id="toast" role="status"></div><script type="module" src="app.js"></script>
-</body></html>
+  <a class="skip-link" href="#main">Skip to planner</a>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Gather home"><span class="brand-mark" aria-hidden="true">✳</span>gather<span class="brand-dot">.</span></a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="#planning-room">Planning room</a>
+      <a href="#team">Your team</a>
+    </nav>
+    <button id="reset" class="button button-dark button-small" type="button">Start a new plan <span aria-hidden="true">↗</span></button>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> YOUR PERSONAL PLANNING TEAM</p>
+        <h1 id="hero-title">A better plan<br>for your <span>big day.</span></h1>
+        <p class="hero-description">One clear brief. Three thoughtful agents. A schedule, budget and checklist that feel ready to use.</p>
+        <div class="hero-tags" aria-label="Plan includes"><span>✳ Schedule</span><span>↗ Budget split</span><span>✓ Checklist</span></div>
+        <a class="text-link" href="#planning-room">Jump to your planning room <span aria-hidden="true">↓</span></a>
+      </div>
+
+      <section class="planner" aria-labelledby="planner-title">
+        <div class="planner-heading">
+          <div><p class="section-kicker">01 / YOUR EVENT BRIEF</p><h2 id="planner-title">Let’s make a plan.</h2></div>
+          <span class="planner-icon" aria-hidden="true">✦</span>
+        </div>
+        <form id="event-form" novalidate>
+          <label for="type">WHAT ARE WE CELEBRATING?</label>
+          <div class="select-wrap">
+            <select id="type" name="type" required>
+              <option>Birthday</option><option>Wedding</option><option>Baby shower</option><option>Graduation</option><option>Dinner party</option><option>Corporate gathering</option><option>Other celebration</option>
+            </select><span aria-hidden="true">⌄</span>
+          </div>
+          <div class="field-row">
+            <div><label for="date">WHEN’S THE BIG DAY?</label><input id="date" name="date" type="date" required aria-describedby="error"></div>
+            <div><label for="guests">HOW MANY GUESTS?</label><div class="affix"><input id="guests" name="guests" type="number" min="1" max="10000" step="1" value="40" required aria-describedby="error"><span>people</span></div></div>
+          </div>
+          <label for="budget">YOUR TOTAL BUDGET · USD</label>
+          <div class="affix budget-input"><span aria-hidden="true">$</span><input id="budget" name="budget" type="number" min="1" max="100000000" step="0.01" inputmode="decimal" value="4000" required aria-describedby="budget-help error"></div>
+          <p id="budget-help" class="helper">A rough number is perfect. You can adjust your plan anytime.</p>
+          <p id="error" class="form-error" role="alert" aria-live="assertive"></p>
+          <button id="submit" class="button button-dark button-primary" type="submit"><span>Plan my celebration</span><span aria-hidden="true">↗</span></button>
+        </form>
+        <p class="privacy-note">✳ Your plan stays in this browser session. The demo uses deterministic planning rules, not an external AI model.</p>
+      </section>
+      <span class="hero-sticker" aria-hidden="true">PLAN<br>HAPPY</span>
+    </section>
+
+    <section class="team-band" id="team" aria-labelledby="team-title">
+      <div class="team-intro"><p class="section-kicker">A SMALL TEAM WITH A BIG JOB</p><h2 id="team-title">Three agents.<br>One thoughtful plan.</h2></div>
+      <div class="team-member"><span class="team-avatar avatar-yellow" aria-hidden="true">M</span><div><span class="team-role">01 · MASTERmind</span><b>Scopes & assigns</b><p>Turns your brief into owners and planning priorities.</p></div></div>
+      <div class="team-member"><span class="team-avatar avatar-sage" aria-hidden="true">W</span><div><span class="team-role">02 · WORKHORSE</span><b>Builds the draft</b><p>Creates your schedule, spending split and checklist.</p></div></div>
+      <div class="team-member"><span class="team-avatar avatar-white" aria-hidden="true">D</span><div><span class="team-role">03 · DEVIL’S ADVOCATE</span><b>Checks the details</b><p>Finds budget errors, timing conflicts and missing tasks.</p></div></div>
+    </section>
+
+    <section id="planning-room" class="results hidden" aria-labelledby="title">
+      <div class="results-head">
+        <div><p class="section-kicker">02 / YOUR PLANNING ROOM</p><h2 id="title" tabindex="-1"></h2><p id="summary"></p></div>
+        <div class="event-metrics"><div class="metric-box"><small>PER GUEST</small><b id="per-guest"></b></div><button id="edit-inputs" class="button button-light" type="button">✎ Edit event brief</button></div>
+      </div>
+
+      <section class="workflow" aria-label="Agent workflow">
+        <div class="workflow-heading"><div><p class="section-kicker">THE TEAM’S PROCESS</p><h3>From first thought to ready.</h3></div><span id="status" class="status-pill" role="status" aria-live="polite">TEAM READY</span></div>
+        <ol class="steps">
+          <li class="step active" aria-current="step"><span class="step-number">01</span><div><b>Mastermind</b><small>Break down & assign</small><em class="step-detail">Break down the work</em></div></li>
+          <li class="step"><span class="step-number">02</span><div><b>Workhorse</b><small>Build the plan</small><em class="step-detail">Build the plan</em></div></li>
+          <li class="step"><span class="step-number">03</span><div><b>Devil’s Advocate</b><small>Review & refine</small><em class="step-detail">Review and refine</em></div></li>
+        </ol>
+        <p id="review" class="review hidden" tabindex="-1" aria-live="polite"></p>
+      </section>
+
+      <div id="planning-cards" class="cards" aria-busy="false">
+        <article class="card schedule-card" aria-labelledby="schedule-heading">
+          <div class="card-head"><span class="icon-box icon-yellow" aria-hidden="true">◷</span><div><span class="card-kicker">THE FLOW OF THE DAY</span><h3 id="schedule-heading">Event schedule</h3></div></div>
+          <p class="card-description">A comfortable rhythm from first hello to last goodbye. Event times use India Standard Time (IST).</p>
+          <ol id="schedule-list" class="schedule-list" aria-label="Editable event schedule"></ol>
+          <button data-add="schedule" class="button button-outline add-button" type="button">＋ Add a moment</button>
+        </article>
+
+        <article class="card budget-card" aria-labelledby="budget-heading">
+          <div class="card-head"><span class="icon-box icon-sage" aria-hidden="true">$</span><div><span class="card-kicker">THE NUMBERS, MADE SIMPLE</span><h3 id="budget-heading">Budget breakdown</h3></div></div>
+          <p class="card-description">A transparent starting point for every dollar.</p>
+          <div id="budget-list"></div>
+          <div class="total"><span>Planned total</span><b id="budget-total"></b></div>
+          <p id="budget-note" class="budget-note" aria-live="polite"></p>
+          <button data-add="budget" class="button button-outline add-button" type="button">＋ Add a category</button>
+        </article>
+
+        <article class="card checklist-card" aria-labelledby="checklist-heading">
+          <div class="card-head"><span class="icon-box icon-dark" aria-hidden="true">✓</span><div><span class="card-kicker">ONE THING AT A TIME</span><h3 id="checklist-heading">Your checklist</h3></div></div>
+          <p class="card-description">The details that make the big day come together.</p>
+          <div id="checklist-list"></div>
+          <div class="progress"><div role="progressbar" aria-label="Checklist completion" aria-valuemin="0" aria-valuemax="100"><span id="progress"></span></div><small id="progress-label" aria-live="polite"></small></div>
+          <button data-add="checklist" class="button button-outline add-button" type="button">＋ Add a task</button>
+        </article>
+      </div>
+
+      <footer class="results-footer"><span>Made with care by your planning team. ✳</span><button id="download" class="button button-light" type="button">↓ Save your plan</button></footer>
+    </section>
+
+    <section class="how-it-works" aria-labelledby="how-title">
+      <p class="section-kicker">CLEAR STEPS, LESS SECOND-GUESSING</p><h2 id="how-title">From brief to <span>big day.</span></h2>
+      <div class="how-steps"><div><i>01</i><b>Share the essentials</b><p>Event type, date, budget and guest count give your team a useful starting point.</p></div><div><i>02</i><b>Review the first draft</b><p>Three focused agents create, check and refine the plan together.</p></div><div><i>03</i><b>Make it yours</b><p>Edit any detail, track checklist progress and save your plan for later this session.</p></div></div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><a class="brand brand-footer" href="#top"><span class="brand-mark" aria-hidden="true">✳</span>gather<span class="brand-dot">.</span></a><p>Good plans make room for good memories.</p><span>GATHER · YOUR EVENT PLANNING ROOM</span></footer>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
+

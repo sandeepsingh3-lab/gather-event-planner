@@ -39,3 +39,4 @@ test("Devil's Advocate reorders timing conflicts", () => {
   };
   assert.ok(plan.schedule.every((item,i) => !i || minute(item.time)>=minute(plan.schedule[i-1].time)));
 });
+
