@@ -79,7 +79,7 @@ function loadPlan() {
         checked: false
       }))
       : checklist.map(item => ({ ...item }));
-    return { event: { type: saved.event.type.slice(0, 80), date: saved.event.date, guests: Number(saved.event.guests), budget: roundMoney(saved.event.budget) }, assignments, schedule, budget, checklist };
+    return { event: { type: saved.event.type.slice(0, 80), date: saved.event.date, guests: Number(saved.event.guests), budget: roundMoney(saved.event.budget) }, assignments, schedule, budget, checklist, engine: saved.engine === "ai" ? "ai" : "rules" };
   } catch {
     return null;
   }
@@ -185,6 +185,9 @@ function render() {
   if (!plan) return;
   byId("title").textContent = `${plan.event.type} plan`;
   byId("summary").textContent = `${dateLabel(plan.event.date)} · ${plan.event.guests.toLocaleString()} guests · ${currency.format(plan.event.budget)} budget`;
+  byId("engine-note").textContent = plan.engine === "ai"
+    ? "AI-assisted plan · Reviewed by deterministic budget and timing checks."
+    : "Local rules demo · Event details were not sent to an AI provider.";
   byId("per-guest").textContent = currency.format(plan.event.budget / Math.max(1, plan.event.guests));
   renderSchedule();
   renderBudget();
@@ -206,10 +209,26 @@ async function wait(milliseconds, signalId) {
   return signalId === runId;
 }
 
+async function requestAIAgent(stage, context) {
+  const response = await fetch("/api/plan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stage, ...context })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "A live AI agent could not finish this step.");
+  return result;
+}
+
 async function runWorkflow() {
   const currentRun = ++runId;
   const button = byId("submit");
+  const aiToggle = byId("ai-mode");
+  const useAI = aiToggle.checked;
+  let localFallback = false;
+  let reviewText = "";
   button.disabled = true;
+  aiToggle.disabled = true;
   const eventBrief = { ...plan.event };
   byId("planning-cards").setAttribute("inert", "");
   byId("planning-cards").setAttribute("aria-busy", "true");
@@ -225,33 +244,70 @@ async function runWorkflow() {
     workflowSteps[index].querySelector(".step-detail").textContent = stages[index][0];
     const stillCurrent = await wait(450, currentRun);
     if (!stillCurrent) return;
-    if (index === 0) {
-      plan = startMastermindPlan(eventBrief);
-      workflowSteps[index].querySelector(".step-detail").textContent = `${plan.assignments.length} event tasks assigned`;
+    try {
+      if (useAI && index === 0) {
+        const result = await requestAIAgent("mastermind", { event: eventBrief });
+        if (currentRun !== runId) return;
+        plan = { ...startMastermindPlan(eventBrief), engine: "ai" };
+        plan.assignments = result.assignments;
+        workflowSteps[index].querySelector(".step-detail").textContent = `${plan.assignments.length} tasks assigned by AI`;
+      } else if (useAI && index === 1) {
+        const result = await requestAIAgent("workhorse", { event: eventBrief, assignments: plan.assignments });
+        if (currentRun !== runId) return;
+        plan = { ...plan, ...result, event: eventBrief, engine: "ai" };
+        renderSchedule();
+        renderBudget();
+        renderChecklist();
+        workflowSteps[index].querySelector(".step-detail").textContent = "AI drafted the schedule, budget and checklist";
+      } else if (useAI && index === 2) {
+        const result = await requestAIAgent("review", { event: eventBrief, plan });
+        if (currentRun !== runId) return;
+        plan = { ...result.plan, engine: "ai" };
+        const ruleCheck = reviewPlan(plan);
+        const findings = result.findings.length
+          ? `Devil’s Advocate found ${result.findings.length} issue${result.findings.length === 1 ? "" : "s"}: ${result.findings.join("; ")}. `
+          : "Devil’s Advocate found no model-reported issues. ";
+        reviewText = `${findings}${result.review} ${ruleCheck}`;
+      } else if (!useAI && index === 0) {
+        plan = { ...startMastermindPlan(eventBrief), engine: "rules" };
+        workflowSteps[index].querySelector(".step-detail").textContent = `${plan.assignments.length} event tasks assigned`;
+      } else if (!useAI && index === 1) {
+        completeWorkhorsePlan(plan);
+        renderSchedule();
+        renderBudget();
+        renderChecklist();
+        workflowSteps[index].querySelector(".step-detail").textContent = "Schedule, budget and checklist drafted";
+      }
       savePlan();
-    }
-    if (index === 1) {
-      completeWorkhorsePlan(plan);
-      renderSchedule();
-      renderBudget();
-      renderChecklist();
-      workflowSteps[index].querySelector(".step-detail").textContent = "Schedule, budget and checklist drafted";
-      savePlan();
+    } catch {
+      if (currentRun !== runId) return;
+      localFallback = true;
+      plan = { ...completeWorkhorsePlan(startMastermindPlan(eventBrief)), engine: "rules" };
+      reviewText = `Live AI planning did not finish. This plan was completed locally using deterministic rules; any AI stages that succeeded used Vercel AI Gateway. ${reviewPlan(plan)}`;
+      workflowSteps[0].querySelector(".step-detail").textContent = `${plan.assignments.length} local tasks assigned`;
+      workflowSteps[1].querySelector(".step-detail").textContent = "Local schedule, budget and checklist drafted";
+      workflowSteps[2].querySelector(".step-detail").textContent = "Local checks applied after the AI service issue";
+      break;
     }
   }
 
-  const reviewText = reviewPlan(plan);
+  if (!reviewText) reviewText = reviewPlan(plan);
   render();
-  workflowSteps[2].querySelector(".step-detail").textContent = reviewText.includes("No conflicts found")
-    ? "No issues found · ready to edit"
-    : "Corrections applied · plan reviewed";
+  if (!useAI || localFallback) {
+    workflowSteps[2].querySelector(".step-detail").textContent = reviewText.includes("No conflicts found")
+      ? "No issues found · ready to edit"
+      : "Corrections applied · plan reviewed";
+  } else {
+    workflowSteps[2].querySelector(".step-detail").textContent = "AI review and rule checks complete";
+  }
   byId("review").textContent = reviewText;
   byId("review").classList.remove("hidden");
   byId("review").focus({ preventScroll: true });
-  setAgentState(workflowSteps.length, "PLAN REVIEWED · READY TO EDIT");
+  setAgentState(workflowSteps.length, useAI && !localFallback ? "AI AGENTS · REVIEWED" : localFallback ? "LOCAL FALLBACK · READY" : "LOCAL RULES · REVIEWED");
   byId("planning-cards").removeAttribute("inert");
   byId("planning-cards").setAttribute("aria-busy", "false");
   button.disabled = false;
+  aiToggle.disabled = false;
   savePlan();
 }
 
@@ -287,7 +343,7 @@ form.addEventListener("submit", event => {
   event.preventDefault();
   const values = validateEvent();
   if (!values) return;
-  plan = { event: values, schedule: [], budget: [], checklist: [] };
+  plan = { event: values, assignments: [], schedule: [], budget: [], checklist: [], engine: byId("ai-mode").checked ? "ai" : "rules" };
   byId("planning-room").classList.remove("hidden");
   render();
   runWorkflow();
@@ -297,6 +353,7 @@ form.addEventListener("submit", event => {
 byId("edit-inputs").addEventListener("click", () => {
   if (!plan) return;
   runId += 1;
+  byId("ai-mode").disabled = false;
   byId("type").value = plan.event.type;
   dateInput.value = plan.event.date;
   byId("guests").value = plan.event.guests;
@@ -312,6 +369,8 @@ byId("edit-inputs").addEventListener("click", () => {
 byId("reset").addEventListener("click", () => {
   runId += 1;
   plan = null;
+  byId("ai-mode").disabled = false;
+  byId("ai-mode").checked = false;
   try { sessionStorage.removeItem("gather-plan"); } catch { /* Storage can be disabled in private contexts. */ }
   form.reset();
   dateInput.value = localDateString(new Date(Date.now() + 60 * 86_400_000));
@@ -449,9 +508,10 @@ if (plan) {
   dateInput.value = plan.event.date;
   byId("guests").value = plan.event.guests;
   byId("budget").value = plan.event.budget;
+  byId("ai-mode").checked = plan.engine === "ai";
   byId("planning-room").classList.remove("hidden");
   render();
   byId("review").textContent = reviewPlan(plan);
   byId("review").classList.remove("hidden");
-  setAgentState(workflowSteps.length, "PLAN RESTORED · READY TO EDIT");
+  setAgentState(workflowSteps.length, plan.engine === "ai" ? "AI PLAN RESTORED · READY" : "LOCAL PLAN RESTORED · READY");
 }

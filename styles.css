@@ -70,6 +70,11 @@ a { color: inherit; }
 .affix span { flex: none; color: #515d55; font-size: 12px; font-weight: 700; }
 .budget-input>span { font-size: 17px; }
 .helper { margin: 7px 0 0; color: #53605a; font-size: 12px; }
+.planner label.ai-option { margin: 18px 0 6px; padding: 12px; display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: start; gap: 10px; border: var(--border); background: #edf3f0; box-shadow: 3px 3px 0 var(--charcoal); cursor: pointer; text-transform: none; letter-spacing: 0; }
+.ai-option input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--charcoal); }
+.ai-option b, .ai-option small { display: block; }
+.ai-option b { font-size: 14px; line-height: 1.3; }
+.ai-option small { margin-top: 4px; color: #3e4d45; font-size: 12px; font-weight: 500; line-height: 1.45; text-transform: none; letter-spacing: 0; }
 .form-error { min-height: 0; margin: 0; color: #8d2117; font-size: 13px; font-weight: 700; }
 .form-error:not(:empty) { min-height: 27px; padding-top: 5px; }
 input[aria-invalid="true"] { border-color: #9b1f15!important; box-shadow: 2px 2px 0 #9b1f15; }
@@ -90,6 +95,7 @@ input[aria-invalid="true"] { border-color: #9b1f15!important; box-shadow: 2px 2p
 .results-head { margin-bottom: 24px; display: flex; align-items: end; justify-content: space-between; gap: 18px; }
 .results-head h2 { margin: 7px 0 4px; font: 700 clamp(28px, 4vw, 43px)/1.05 var(--heading); letter-spacing: -1.5px; }
 .results-head>div>p:last-child { margin: 0; color: #46534a; font-size: 12px; }
+.results-head>div>#engine-note { margin: 7px 0 0; color: #42564a; font-size: 11px; font-weight: 800; }
 .event-metrics { display: flex; align-items: center; gap: 12px; }
 .metric-box { min-width: 116px; padding: 9px 12px; border: var(--border); background: var(--sage); box-shadow: 3px 3px 0 var(--charcoal); }
 .metric-box small, .metric-box b { display: block; }

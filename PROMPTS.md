@@ -16,9 +16,11 @@ Create an event-day timeline with realistic setup, arrival, mingling, meal, high
 
 Check that every allocation is finite and non-negative, the category total equals the stated budget, schedule times are valid and transitions do not overlap, and essential tasks remain present. Check crowd-flow and access preparation when the guest count is large. Correct arithmetic and transition conflicts when the fix is unambiguous, add missing essentials, and clearly flag invalid times or unresolved mismatches for user review.
 
-## Shipped demo behavior
+## Shipped behavior
 
-These responsibilities are represented by deterministic JavaScript rules in `planner.mjs` and a visible three-stage workflow in `app.js`. The demo currently does not call a hosted AI model. The fixed rules keep it responsive and usable without secrets or external requests; they are explicit so the output remains predictable and easy to inspect.
+The default mode is deterministic and local. When a visitor explicitly selects live AI, `api/plan.mjs` makes three sequential, schema-constrained calls through Vercel AI Gateway: Mastermind creates assignments, Workhorse completes the schedule, budget and checklist, and Devil’s Advocate returns a reviewed draft with findings. The browser receives no AI credentials. On Vercel, the function uses project OIDC. The page tells the visitor which event fields are sent to Google Gemini and that usage charges may apply.
+
+Every model response is size-bounded and validated before it reaches the UI. `reviewPlan` then checks arithmetic, conflicts and essential tasks deterministically. If a Gateway request fails or an output does not satisfy the validation rules, the UI discloses that it completed the plan with local rules instead.
 
 ## Assumptions
 
@@ -26,5 +28,5 @@ These responsibilities are represented by deterministic JavaScript rules in `pla
 - Dates are interpreted as calendar dates in India Standard Time; event-day schedule labels use a fixed clock display and IST is stated in the interface.
 - Planning estimates are starting points, not vendor quotes or reservations.
 - Guest counts are whole numbers from 1 through 10,000, and event budgets are limited to $100,000,000 to avoid unsafe or impractical inputs.
-- The plan stays in `sessionStorage` for the current browser tab session and is not sent to a server.
-
+- The editable plan stays in `sessionStorage` for the current browser tab session. The app does not save event plans to its own server.
+- Local planning does not send the event brief to an AI provider. Choosing live AI sends the event type, date, guest count and budget through Vercel AI Gateway to Google Gemini; usage is metered, and a local-only mode remains available.

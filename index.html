@@ -51,10 +51,14 @@
           <label for="budget">YOUR TOTAL BUDGET · USD</label>
           <div class="affix budget-input"><span aria-hidden="true">$</span><input id="budget" name="budget" type="number" min="1" max="100000000" step="0.01" inputmode="decimal" value="4000" required aria-describedby="budget-help error"></div>
           <p id="budget-help" class="helper">A rough number is perfect. You can adjust your plan anytime.</p>
+          <label class="ai-option" for="ai-mode">
+            <input id="ai-mode" name="ai-mode" type="checkbox" aria-describedby="ai-help">
+            <span><b>Use live AI agents</b><small id="ai-help">Send this event type, date, budget and guest count to Google Gemini through Vercel AI Gateway. Usage charges may apply.</small></span>
+          </label>
           <p id="error" class="form-error" role="alert" aria-live="assertive"></p>
           <button id="submit" class="button button-dark button-primary" type="submit"><span>Plan my celebration</span><span aria-hidden="true">↗</span></button>
         </form>
-        <p class="privacy-note">✳ Your plan stays in this browser session. The demo uses deterministic planning rules, not an external AI model.</p>
+        <p class="privacy-note">✳ Local planning is the default. Your brief is sent to an AI provider only when you select live AI.</p>
       </section>
       <span class="hero-sticker" aria-hidden="true">PLAN<br>HAPPY</span>
     </section>
@@ -68,7 +72,7 @@
 
     <section id="planning-room" class="results hidden" aria-labelledby="title">
       <div class="results-head">
-        <div><p class="section-kicker">02 / YOUR PLANNING ROOM</p><h2 id="title" tabindex="-1"></h2><p id="summary"></p></div>
+        <div><p class="section-kicker">02 / YOUR PLANNING ROOM</p><h2 id="title" tabindex="-1"></h2><p id="summary"></p><p id="engine-note" class="engine-note" aria-live="polite"></p></div>
         <div class="event-metrics"><div class="metric-box"><small>PER GUEST</small><b id="per-guest"></b></div><button id="edit-inputs" class="button button-light" type="button">✎ Edit event brief</button></div>
       </div>
 
@@ -122,4 +126,3 @@
   <script type="module" src="app.js"></script>
 </body>
 </html>
-
