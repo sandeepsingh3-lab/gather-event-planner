@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f6f2">
+<meta name="description" content="A thoughtful event plan, built by your AI planning team."><title>Gather — your event, thoughtfully planned</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="#"><span class="brand-mark">g</span>gather<span class="brand-dot">.</span></a><div class="top-note"><i></i> YOUR PERSONAL PLANNING TEAM</div><button id="reset" class="quiet-button">↻ Start over</button></header>
+<main class="layout">
+<section class="intro"><div class="eyebrow">LESS STRESS, MORE CELEBRATION</div><h1>A little help<br>for your <em>big day.</em></h1><p class="intro-copy">Tell us what you’re celebrating. Your three planning partners will turn the moving pieces into a plan you can feel good about.</p>
+<div class="agents">
+<div class="agent"><span class="avatar green">M<sup>✦</sup></span><div><b>Mastermind</b><small>Breaks the big picture into clear steps</small></div></div>
+<div class="agent"><span class="avatar peach">W<sup>↗</sup></span><div><b>Workhorse</b><small>Builds your schedule, budget & checklist</small></div></div>
+<div class="agent"><span class="avatar lilac">D<sup>✓</sup></span><div><b>Devil’s Advocate</b><small>Checks details and catches conflicts</small></div></div>
+</div><div class="tiny-note">✳ A thoughtful first draft, made just for you.</div></section>
+<section class="planner"><div class="planner-heading"><div><div class="step-label">01 <span>·</span> YOUR CELEBRATION</div><h2>Let’s make a plan.</h2></div><span class="sparkle">✳</span></div>
+<form id="event-form" novalidate>
+<label for="type">WHAT ARE WE CELEBRATING?</label><div class="select-wrap"><select id="type"><option>Birthday</option><option>Wedding</option><option>Baby shower</option><option>Graduation</option><option>Dinner party</option><option>Corporate gathering</option><option>Other celebration</option></select><span>⌄</span></div>
+<div class="field-row"><div><label for="date">WHEN’S THE BIG DAY?</label><input id="date" type="date" required></div><div><label for="guests">HOW MANY GUESTS?</label><div class="affix"><input id="guests" type="number" min="1" max="10000" value="40" required><small>people</small></div></div></div>
+<label for="budget">YOUR TOTAL BUDGET</label><div class="affix budget-input"><b>$</b><input id="budget" type="number" min="1" step="50" value="4000" required><small>USD</small></div><p class="helper">A rough number is perfect. You can adjust your plan anytime.</p><p id="error" role="alert"></p>
+<button id="submit" class="primary" type="submit"><span>Plan my celebration</span><span>↗</span></button></form><div class="privacy">✳ Your plans stay right here in your browser.</div></section>
+</main>
+<section id="results" class="results hidden" aria-live="polite"><div class="results-head"><div><div class="eyebrow">YOUR PLANNING ROOM</div><h2 id="title"></h2><p id="summary"></p></div><button id="edit-inputs" class="secondary">✎ Edit event details</button></div>
+<div class="workflow"><div class="workflow-top"><b>THE TEAM’S PROCESS</b><span id="status">● READY</span></div><div class="steps"><div class="step active"><i>01</i><span><b>Mastermind</b><small>Break down & assign</small><em></em></span></div><span class="arrow">→</span><div class="step"><i>02</i><span><b>Workhorse</b><small>Build the plan</small><em></em></span></div><span class="arrow">→</span><div class="step"><i>03</i><span><b>Devil’s Advocate</b><small>Review & refine</small><em></em></span></div></div><div id="review" class="review hidden"></div></div>
+<div class="cards"><article class="card schedule"><div class="card-head"><i>◷</i><span><small>THE FLOW OF THE DAY</small><b>Event schedule</b></span><button data-edit="schedule" aria-label="Edit schedule">✎</button></div><p>A comfortable rhythm, from first hello to last goodbye. Times shown in IST.</p><div id="schedule-list"></div><button data-add="schedule" class="add">＋ Add a moment</button></article>
+<article class="card"><div class="card-head"><i class="gold">$</i><span><small>THE NUMBERS, MADE SIMPLE</small><b>Budget breakdown</b></span><button data-edit="budget" aria-label="Edit budget">✎</button></div><p>A balanced starting point for every dollar.</p><div id="budget-list"></div><div class="total"><span>Planned total</span><b id="budget-total"></b></div><div id="budget-note" class="budget-note"></div><button data-add="budget" class="add">＋ Add a category</button></article>
+<article class="card"><div class="card-head"><i class="lilac">✓</i><span><small>ONE THING AT A TIME</small><b>Your checklist</b></span><button data-edit="checklist" aria-label="Edit checklist">✎</button></div><p>The little things that make the big day come together.</p><div id="checklist-list"></div><div class="progress"><div><span id="progress"></span></div><small id="progress-label"></small></div><button data-add="checklist" class="add">＋ Add a task</button></article></div>
+<footer class="footer"><span>Made thoughtfully, with a little help from your planning team. ✳</span><button id="download" class="secondary">↓ Save your plan</button></footer></section>
+<div id="toast" role="status"></div><script type="module" src="app.js"></script>
+</body></html>
