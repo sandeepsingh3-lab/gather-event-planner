@@ -26,8 +26,8 @@ See PROMPTS.md for the original build brief and the planning-agent instructions 
 
 ## Competition submission checklist
 
-- [ ] Public deployed app URL (above)
-- [ ] Public GitHub repository link
+- [x] Public deployed app URL: https://gather-event-planner-lilac.vercel.app
+- [ ] Public GitHub repository link (local repository is on main and ready to publish)
 - [ ] Public LinkedIn project post tagging Syntax Squad and Hack2skill, with the repository link
 - [ ] Confirm public access, under 10 MB, one branch, and submit before the event deadline
 
