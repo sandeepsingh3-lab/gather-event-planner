@@ -28,6 +28,8 @@ The shipped demo uses small, deterministic in-browser planning rules instead of 
 
 Serve this directory over HTTP with any static file server. The ES modules run directly in the browser; there is no install or build step.
 
+Run the planner checks with `node --test planner.test.mjs`. The suite covers agent handoff, event-specific tasks, exact-cent allocations, negative-budget repair, and schedule conflicts.
+
 ## Project structure
 
 - `index.html` — semantic, accessible page structure
@@ -40,4 +42,3 @@ Serve this directory over HTTP with any static file server. The ES modules run d
 ## Repository constraints
 
 The source is dependency-free and under 100 KB before Git metadata. Keep the public repository on the single `main` branch and do not commit secrets or generated artifacts.
-

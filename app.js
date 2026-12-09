@@ -1,7 +1,5 @@
 import { completeWorkhorsePlan, reviewPlan, startMastermindPlan } from "./planner.mjs";
 
-"use strict";
-
 const byId = id => document.getElementById(id);
 const form = byId("event-form");
 const dateInput = byId("date");
@@ -57,8 +55,31 @@ function flushPlan() {
 function loadPlan() {
   try {
     const saved = JSON.parse(sessionStorage.getItem("gather-plan") || "null");
-    if (!saved || !saved.event || !Array.isArray(saved.schedule) || !Array.isArray(saved.budget) || !Array.isArray(saved.checklist)) return null;
-    return saved;
+    if (!saved || !saved.event || typeof saved.event.type !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(saved.event.date)) return null;
+    if (!Number.isInteger(Number(saved.event.guests)) || Number(saved.event.guests) < 1 || Number(saved.event.guests) > 10_000) return null;
+    if (!Number.isFinite(Number(saved.event.budget)) || Number(saved.event.budget) < 1 || Number(saved.event.budget) > 100_000_000) return null;
+    if (!Array.isArray(saved.schedule) || !Array.isArray(saved.budget) || !Array.isArray(saved.checklist)) return null;
+    const schedule = saved.schedule.slice(0, 30).filter(item => item && typeof item === "object").map(item => ({
+      time: String(item.time || ""), title: String(item.title || ""),
+      description: String(item.description || ""), durationMins: Math.max(0, Number(item.durationMins) || 0)
+    }));
+    const budget = saved.budget.slice(0, 30).filter(item => item && typeof item === "object").map(item => {
+      const amount = Number(item.amount);
+      return { name: String(item.name || "Budget item"), amount: Number.isFinite(amount) ? Math.max(0, roundMoney(amount)) : 0 };
+    });
+    const checklist = saved.checklist.slice(0, 100).filter(item => item && typeof item === "object").map(item => ({
+      text: String(item.text || "Planning task"),
+      owner: ["Mastermind", "Workhorse", "Devil’s Advocate"].includes(item.owner) ? item.owner : "Workhorse",
+      checked: Boolean(item.checked)
+    }));
+    const assignments = Array.isArray(saved.assignments)
+      ? saved.assignments.slice(0, 100).filter(item => item && typeof item === "object").map(item => ({
+        text: String(item.text || "Planning task"),
+        owner: ["Mastermind", "Workhorse", "Devil’s Advocate"].includes(item.owner) ? item.owner : "Workhorse",
+        checked: false
+      }))
+      : checklist.map(item => ({ ...item }));
+    return { event: { type: saved.event.type.slice(0, 80), date: saved.event.date, guests: Number(saved.event.guests), budget: roundMoney(saved.event.budget) }, assignments, schedule, budget, checklist };
   } catch {
     return null;
   }
@@ -141,7 +162,7 @@ function renderBudget() {
 
 function renderChecklist() {
   if (!plan.checklist.length) {
-    byId("checklist-list").innerHTML = '<p class="draft-placeholder">Mastermind is assigning the first tasks.</p>';
+    byId("checklist-list").innerHTML = '<p class="draft-placeholder">Workhorse will turn the team’s assignments into a checklist.</p>';
     updateProgress();
     return;
   }
@@ -206,13 +227,13 @@ async function runWorkflow() {
     if (!stillCurrent) return;
     if (index === 0) {
       plan = startMastermindPlan(eventBrief);
-      renderChecklist();
       savePlan();
     }
     if (index === 1) {
       completeWorkhorsePlan(plan);
       renderSchedule();
       renderBudget();
+      renderChecklist();
       savePlan();
     }
   }
@@ -262,7 +283,7 @@ form.addEventListener("submit", event => {
   const values = validateEvent();
   if (!values) return;
   plan = { event: values, schedule: [], budget: [], checklist: [] };
-  byId("results").classList.remove("hidden");
+  byId("planning-room").classList.remove("hidden");
   render();
   runWorkflow();
   byId("results").scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
@@ -270,11 +291,12 @@ form.addEventListener("submit", event => {
 
 byId("edit-inputs").addEventListener("click", () => {
   if (!plan) return;
+  runId += 1;
   byId("type").value = plan.event.type;
   dateInput.value = plan.event.date;
   byId("guests").value = plan.event.guests;
   byId("budget").value = plan.event.budget;
-  byId("results").classList.add("hidden");
+  byId("planning-room").classList.add("hidden");
   byId("planning-cards").removeAttribute("inert");
   byId("planning-cards").setAttribute("aria-busy", "false");
   byId("submit").disabled = false;
@@ -285,13 +307,13 @@ byId("edit-inputs").addEventListener("click", () => {
 byId("reset").addEventListener("click", () => {
   runId += 1;
   plan = null;
-  sessionStorage.removeItem("gather-plan");
+  try { sessionStorage.removeItem("gather-plan"); } catch { /* Storage can be disabled in private contexts. */ }
   form.reset();
   dateInput.value = localDateString(new Date(Date.now() + 60 * 86_400_000));
   byId("guests").value = "40";
   byId("budget").value = "4000";
   byId("error").textContent = "";
-  byId("results").classList.add("hidden");
+  byId("planning-room").classList.add("hidden");
   byId("planning-cards").removeAttribute("inert");
   byId("planning-cards").setAttribute("aria-busy", "false");
   byId("submit").disabled = false;
@@ -422,10 +444,9 @@ if (plan) {
   dateInput.value = plan.event.date;
   byId("guests").value = plan.event.guests;
   byId("budget").value = plan.event.budget;
-  byId("results").classList.remove("hidden");
+  byId("planning-room").classList.remove("hidden");
   render();
   byId("review").textContent = reviewPlan(plan);
   byId("review").classList.remove("hidden");
   setAgentState(workflowSteps.length, "PLAN RESTORED · READY TO EDIT");
 }
-

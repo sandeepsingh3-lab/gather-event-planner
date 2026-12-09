@@ -97,9 +97,10 @@ export function startMastermindPlan(event) {
   };
   return {
     event: normalizedEvent,
+    assignments: buildMastermindTasks(kindFor(normalizedEvent.type), normalizedEvent.guests),
     schedule: [],
     budget: [],
-    checklist: buildMastermindTasks(kindFor(normalizedEvent.type), normalizedEvent.guests)
+    checklist: []
   };
 }
 
@@ -107,6 +108,7 @@ export function completeWorkhorsePlan(plan) {
   const kind = kindFor(plan.event.type);
   plan.schedule = buildSchedule(plan.event);
   plan.budget = allocateBudget(plan.event.budget, BUDGETS[kind] || BUDGETS.default);
+  plan.checklist = (plan.assignments || []).map(task => ({ ...task, checked: false }));
   return plan;
 }
 
@@ -124,7 +126,7 @@ function minutesFromTime(value) {
 }
 
 function ensureTask(plan, text, owner, issues) {
-  const found = plan.checklist.some(item => item.text.toLowerCase().includes(text.toLowerCase()));
+  const found = plan.checklist.some(item => String(item.text || "").toLowerCase().includes(text.toLowerCase()));
   if (!found) {
     plan.checklist.push({ text, owner, checked: false });
     issues.push(`added missing task: ${text}`);
@@ -180,6 +182,7 @@ export function reviewPlan(plan) {
   }
 
   ensureTask(plan, "guest list", "Mastermind", issues);
+  ensureTask(plan, "invitations", "Mastermind", issues);
   ensureTask(plan, "dietary", "Workhorse", issues);
   ensureTask(plan, "backup plan", "Workhorse", issues);
   if (Number(plan.event.guests) >= 100) ensureTask(plan, "accessibility", "Mastermind", issues);
@@ -192,4 +195,3 @@ export function reviewPlan(plan) {
   }
   return `Devil’s Advocate found ${issues.length} issue${issues.length === 1 ? "" : "s"} and sent ${issues.length === 1 ? "it" : "them"} back to Workhorse for revision: ${issues.join("; ")}. The revised plan is ready for another review.`;
 }
-
