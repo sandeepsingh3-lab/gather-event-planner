@@ -12,6 +12,7 @@ const GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
 const MAX_BODY_LENGTH = 8_192;
 const WINDOW_MS = 5 * 60_000;
 const MAX_REQUESTS_PER_WINDOW = 9;
+// Best-effort only: this Map is per warm serverless instance, so limits do not carry across cold starts or scale-out. It is an intentional dependency-free tradeoff for this small demo; distributed abuse protection would require shared storage or platform controls outside this project’s scope.
 const requestWindows = new Map();
 
 function reply(status, body) {
@@ -144,3 +145,4 @@ export default async function handler(request) {
     return reply(status, { error: "A live AI agent could not finish this step. You can switch to local planning." });
   }
 }
+
