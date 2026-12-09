@@ -190,6 +190,8 @@ input[aria-invalid="true"] { border-color: #9b1f15!important; box-shadow: 2px 2p
 
 @media (max-width: 920px) {
   .hero { grid-template-columns: minmax(0, 1fr) minmax(330px, 400px); gap: 35px; padding-top: 60px; padding-bottom: 65px; }
+  .cards { grid-template-columns: 1fr; }
+  .schedule-card { grid-row: auto; }
   .team-band { grid-template-columns: repeat(2, 1fr); }
   .team-intro h2 br { display: none; }
 }

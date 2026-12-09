@@ -154,7 +154,7 @@ function renderBudget() {
         <label class="sr-only" for="budget-amount-${index}">Amount for ${escapeHtml(item.name)}</label>
         <span class="budget-amount-wrap"><span aria-hidden="true">$</span><input id="budget-amount-${index}" class="budget-amount" type="number" min="0" step="0.01" inputmode="decimal" data-plan-field="budget.amount" data-index="${index}" value="${escapeHtml(item.amount)}" aria-label="Amount for ${escapeHtml(item.name)}"></span>
         <span class="budget-percent">${cap ? Math.round(Number(item.amount) / cap * 100) : 0}%</span>
-        <span class="budget-track" aria-hidden="true"><span class="budget-track-fill" style="width:${cap ? Math.max(0, Math.min(100, Number(item.amount) / cap * 100)) : 0}%"></span></span>
+        <span class="budget-track" aria-hidden="true"><span class="budget-track-fill"></span></span>
         <button class="icon-button row-delete" data-remove="budget" data-index="${index}" aria-label="Remove ${escapeHtml(item.name)} budget row">×</button>
       </li>`).join("")}</ul>`;
   updateBudgetSummary();
@@ -227,6 +227,7 @@ async function runWorkflow() {
     if (!stillCurrent) return;
     if (index === 0) {
       plan = startMastermindPlan(eventBrief);
+      workflowSteps[index].querySelector(".step-detail").textContent = `${plan.assignments.length} event tasks assigned`;
       savePlan();
     }
     if (index === 1) {
@@ -234,12 +235,16 @@ async function runWorkflow() {
       renderSchedule();
       renderBudget();
       renderChecklist();
+      workflowSteps[index].querySelector(".step-detail").textContent = "Schedule, budget and checklist drafted";
       savePlan();
     }
   }
 
   const reviewText = reviewPlan(plan);
   render();
+  workflowSteps[2].querySelector(".step-detail").textContent = reviewText.includes("No conflicts found")
+    ? "No issues found · ready to edit"
+    : "Corrections applied · plan reviewed";
   byId("review").textContent = reviewText;
   byId("review").classList.remove("hidden");
   byId("review").focus({ preventScroll: true });
@@ -286,7 +291,7 @@ form.addEventListener("submit", event => {
   byId("planning-room").classList.remove("hidden");
   render();
   runWorkflow();
-  byId("results").scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
+  byId("planning-room").scrollIntoView({ behavior: prefersReducedMotion.matches ? "auto" : "smooth", block: "start" });
 });
 
 byId("edit-inputs").addEventListener("click", () => {
